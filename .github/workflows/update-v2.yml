@@ -1,0 +1,35 @@
+name: update-v2
+on:
+  push:
+    branches: [main]
+    paths: ['emberfall-vale-v2-repo.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract v2 zip to repo root
+        run: |
+          set -eux
+          cp emberfall-vale-v2-repo.zip /tmp/v2.zip
+          mkdir -p /tmp/v2
+          unzip -q -o /tmp/v2.zip -d /tmp/v2
+          echo "Files in zip:"
+          find /tmp/v2 -type f | sort
+          echo "Count:"
+          find /tmp/v2 -type f | wc -l
+          test -f /tmp/v2/game/src/life.js
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a /tmp/v2/. .
+          rm -f emberfall-vale-v2-repo.zip
+          rm -f .github/workflows/update-v2.yml
+          rmdir .github/workflows .github 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git diff --cached --quiet || git commit -m "Update Emberfall Vale to v2"
+          git push
