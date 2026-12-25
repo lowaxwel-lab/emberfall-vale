@@ -5,6 +5,11 @@
 // judge reads, with the vendored make.fun library. Emberfall Vale: a low-poly 3D open-world parcel-courier game (three.js vendored as
 // game/vendor/three.min.js) — ride a scooter or walk between seven landmarks, follow the
 // minimap/compass/route dots, and deliver parcels against the clock through a full day cycle.
+// The vale is alive with strolling villagers, ring-road and town traffic, festival bunting,
+// market stalls and drifting petals; parcel jobs alternate with landmark time trials, 42
+// golden stars are collectible, coins buy scooter upgrades, XP raises the courier level to
+// the Level 5 "Master Courier" ending, progress saves to localStorage, and touch devices
+// get a virtual joystick with on-screen buttons.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:

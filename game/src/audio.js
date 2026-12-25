@@ -51,3 +51,5 @@ export function setEngine(speed, riding) {
 export const chimePickup = () => { tone(880, 0.22, 'triangle', 0.14); tone(1318, 0.3, 'triangle', 0.12, 0.1); };
 export const chimeDelivered = () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.34, 'triangle', 0.14, i * 0.1));
 export const thudLand = () => tone(120, 0.16, 'sine', 0.1, 0, 60);
+export const chimeStar = () => { tone(1568, 0.18, 'sine', 0.12); tone(2093, 0.28, 'sine', 0.1, 0.07); };
+export const chimeLevel = () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.4, 'triangle', 0.14, i * 0.11));

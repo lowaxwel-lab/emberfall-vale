@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Emberfall Vale — Parcel Courier of the Open Vale</title>
 <style>
   html, body { margin:0; height:100%; overflow:hidden; background:#87c5e8; font-family:system-ui, "Segoe UI", sans-serif; }
@@ -13,10 +13,13 @@
   #title { top:14px; left:16px; padding:8px 16px 9px; }
   #title h1 { margin:0; font-size:24px; letter-spacing:.5px; color:#ffd93d; text-shadow:0 2px 0 rgba(0,0,0,.35); }
   #title p { margin:1px 0 0; font-size:12.5px; opacity:.92; }
-  #quest { top:14px; right:16px; width:300px; }
+  #quest { top:14px; right:16px; width:312px; }
   #quest-title { font-size:17px; font-weight:700; color:#ffe9a8; }
   #quest-meta { font-size:13.5px; margin-top:3px; opacity:.95; }
-  #stats { margin-top:7px; display:flex; gap:14px; font-size:14px; font-weight:600; }
+  #stats { margin-top:7px; display:flex; gap:13px; font-size:14px; font-weight:600; flex-wrap:wrap; }
+  #xpbar { margin-top:7px; height:9px; border-radius:99px; background:rgba(255,255,255,.22); overflow:hidden; }
+  #xpfill { height:100%; width:0%; border-radius:99px; background:linear-gradient(90deg,#ffd93d,#ff8a66); transition:width .4s; }
+  #level-line { margin-top:4px; font-size:12px; opacity:.92; }
   #compass { position:fixed; top:16px; left:50%; transform:translateX(-50%); }
   #minimap-wrap { position:fixed; left:16px; bottom:16px; width:196px; height:196px; border-radius:50%;
                   overflow:hidden; border:3px solid rgba(255,255,255,.65); box-shadow:0 8px 24px rgba(10,20,40,.4); }
@@ -26,36 +29,88 @@
             color:#fff; background:rgba(20,28,45,.7); padding:8px 18px; border-radius:999px; opacity:0; transition:opacity .2s; }
   #toast { position:fixed; left:50%; top:22%; transform:translate(-50%,-12px); font-size:23px; font-weight:800;
            color:#fff; background:linear-gradient(135deg,#ff7a59,#ff5470); padding:13px 28px; border-radius:999px;
-           box-shadow:0 10px 30px rgba(0,0,0,.35); opacity:0; transition:all .3s; pointer-events:none; white-space:nowrap; }
+           box-shadow:0 10px 30px rgba(0,0,0,.35); opacity:0; transition:all .3s; pointer-events:none; white-space:nowrap; z-index:6; }
   #toast.show { opacity:1; transform:translate(-50%,0); }
+  #banner { position:fixed; left:50%; top:34%; transform:translate(-50%,-50%) scale(.85); text-align:center;
+            color:#fff; background:linear-gradient(135deg,rgba(255,183,77,.95),rgba(255,84,112,.95));
+            padding:26px 44px; border-radius:26px; border:3px solid rgba(255,255,255,.7);
+            box-shadow:0 18px 50px rgba(0,0,0,.45); opacity:0; pointer-events:none; transition:all .35s; z-index:7; }
+  #banner.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  #banner h2 { margin:0; font-size:38px; text-shadow:0 3px 0 rgba(0,0,0,.3); }
+  #banner p { margin:6px 0 0; font-size:16px; font-weight:600; }
+  #tutorial { left:50%; bottom:24px; transform:translateX(-50%); width:min(560px,92vw); text-align:center;
+              z-index:5; transition:opacity .45s; }
+  #tutorial h2 { margin:0 0 5px; font-size:19px; color:#ffd93d; }
+  #tutorial p { margin:0; font-size:14px; line-height:1.55; }
+  #tutorial b { color:#ffd93d; }
+  #tutorial.gone { opacity:0; pointer-events:none; }
   #bigmap { position:fixed; inset:0; display:none; align-items:center; justify-content:center;
-            background:rgba(10,16,30,.55); z-index:5; }
+            background:rgba(10,16,30,.55); z-index:8; }
   #bigmap.open { display:flex; }
   #bigmap figure { margin:0; text-align:center; color:#fff; }
-  #bigmap canvas { border-radius:22px; border:3px solid rgba(255,255,255,.7); box-shadow:0 18px 50px rgba(0,0,0,.5); }
+  #bigmap canvas { border-radius:22px; border:3px solid rgba(255,255,255,.7); box-shadow:0 18px 50px rgba(0,0,0,.5);
+                   max-width:92vw; max-height:82vh; }
   #bigmap figcaption { margin-top:10px; font-size:16px; font-weight:700; }
   #vignette { position:fixed; inset:0; pointer-events:none;
               background:radial-gradient(ellipse at center, transparent 62%, rgba(20,16,40,.28) 100%); }
+  /* Touch controls: shown only on coarse pointers / after the first touch. */
+  #touch { display:none; }
+  body.touch #touch { display:block; }
+  body.touch #controls { display:none; }
+  body.touch #minimap-wrap { width:118px; height:118px; bottom:158px; }
+  body.touch #minimap { width:118px; height:118px; }
+  #joy { position:fixed; left:26px; bottom:26px; width:118px; height:118px; border-radius:50%;
+         background:rgba(20,28,45,.4); border:2px solid rgba(255,255,255,.55); touch-action:none; z-index:6; }
+  #joy-knob { position:absolute; left:50%; top:50%; width:52px; height:52px; border-radius:50%;
+              background:rgba(255,217,61,.9); transform:translate(-50%,-50%); box-shadow:0 4px 14px rgba(0,0,0,.4); }
+  #touch-btns { position:fixed; right:20px; bottom:26px; display:grid; grid-template-columns:64px 64px; gap:12px; z-index:6; }
+  #touch-btns button { width:64px; height:64px; border-radius:50%; border:2px solid rgba(255,255,255,.6);
+    background:rgba(20,28,45,.55); color:#fff; font-size:22px; font-weight:800; touch-action:none; }
+  #touch-btns button:active { background:rgba(255,138,102,.85); }
+  @media (max-width:760px) {
+    #title h1 { font-size:17px; } #title p { display:none; }
+    #quest { width:230px; } #quest-title { font-size:14px; }
+    #compass { display:none; } #toast { font-size:16px; white-space:normal; text-align:center; }
+  }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Emberfall Vale open world game: deliver parcels across the vale on foot or by scooter"></canvas>
+<canvas id="game" aria-label="Emberfall Vale open world game: deliver parcels, race time trials and collect golden stars across the vale on foot or by scooter"></canvas>
 <div id="vignette"></div>
 <div class="card" id="title"><h1>🏝️ Emberfall Vale</h1><p>Parcel courier of the open vale — every landmark is waiting</p></div>
 <canvas id="compass" width="420" height="34"></canvas>
 <div class="card" id="quest">
   <div id="quest-title">✉ Pick up the next parcel</div>
   <div id="quest-meta">→ Emberfall Depot</div>
-  <div id="stats"><span id="coins">🪙 0</span><span id="speed">🚶 0 km/h</span><span>🕐 <span id="clock">10:00</span></span></div>
+  <div id="stats"><span id="coins">🪙 0</span><span id="stars">⭐ 0/42</span><span id="speed">🚶 0 km/h</span><span>🕐 <span id="clock">10:00</span></span></div>
+  <div id="xpbar"><div id="xpfill"></div></div>
+  <div id="level-line">Courier Lv1 · scooter Lv0 — press U to upgrade</div>
 </div>
 <div id="minimap-wrap"><canvas id="minimap" width="196" height="196"></canvas></div>
 <div class="card" id="controls">
   <b>WASD</b> move · <b>Shift</b> run · <b>Space</b> jump/brake<br>
-  <b>E</b> ride scooter · <b>drag mouse</b> look · <b>wheel</b> zoom<br>
+  <b>E</b> ride scooter · <b>U</b> upgrade scooter · <b>drag</b> look · <b>wheel</b> zoom<br>
   <b>M</b> map · <b>T</b> time of day · double-click = mouse-look
+</div>
+<div class="card" id="tutorial">
+  <h2>✉ Welcome, courier!</h2>
+  <p>Pick up parcels at the <b>depot</b> and deliver them to the seven landmarks — then race
+  <b>time trials</b> back across the vale. Grab <b>⭐ golden stars</b> for coins, press <b>E</b> to ride
+  your scooter, <b>U</b> to upgrade it, and reach <b>Level 5</b> to become <b>Master Courier</b>.<br>
+  <b>WASD</b> move · <b>Shift</b> run · <b>Space</b> jump · <b>M</b> map — move to start!</p>
 </div>
 <div id="prompt"></div>
 <div id="toast"></div>
+<div id="banner"><h2>🏆 Master Courier!</h2><p>Level 5 reached — the whole vale knows your name.</p></div>
+<div id="touch">
+  <div id="joy"><div id="joy-knob"></div></div>
+  <div id="touch-btns">
+    <button id="btn-map" aria-label="Map">🗺️</button>
+    <button id="btn-upgrade" aria-label="Upgrade scooter">⬆️</button>
+    <button id="btn-jump" aria-label="Jump or brake">⤒</button>
+    <button id="btn-ride" aria-label="Ride or park scooter">🛵</button>
+  </div>
+</div>
 <div id="bigmap"><figure>
   <canvas id="bigmap-canvas" width="640" height="640"></canvas>
   <figcaption>🗺️ Emberfall Vale — ring road, seven landmarks, one courier · M to close</figcaption>

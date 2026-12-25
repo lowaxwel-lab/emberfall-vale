@@ -1,12 +1,14 @@
-// Emberfall Vale — main loop: courier + scooter movement, orbit camera, day cycle, quest wiring.
+// Emberfall Vale — main loop: courier + scooter movement, orbit camera, day cycle,
+// quest wiring, star collecting, scooter upgrades and localStorage career saves.
 import * as THREE from '../vendor/three.min.js';
 import { clamp, lerp } from './config.js';
 import { buildWorld, updateWorld, heightAt } from './world.js';
+import { buildLife, updateLife, stars as goldStars, collectStarsNear, restoreStars, spawnBurst } from './life.js';
 import { buildCourier, animateCourier, buildScooter, buildQuestBeacon } from './character.js';
-import { QuestChain } from './quests.js';
+import { QuestChain, TOTAL_STARS } from './quests.js';
 import { initInput, moveInput, consumeMouse } from './input.js';
-import { updateHud, showToast, setPrompt, toggleBigMap, hud } from './hud.js';
-import { startAudio, setEngine, chimePickup, chimeDelivered, thudLand } from './audio.js';
+import { updateHud, showToast, showBanner, hideTutorial, setPrompt, toggleBigMap, hud } from './hud.js';
+import { startAudio, setEngine, chimePickup, chimeDelivered, chimeStar, chimeLevel, thudLand } from './audio.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -53,6 +55,7 @@ const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffff
 scene.add(stars);
 
 buildWorld(scene);
+buildLife(scene); // villagers, traffic, bunting, stalls, petals, collectible stars
 const courier = buildCourier(); scene.add(courier.group);
 const scooter = buildScooter(); scene.add(scooter.group);
 const beacon = buildQuestBeacon(); scene.add(beacon.group);
@@ -65,6 +68,21 @@ for (let i = 0; i < 26; i++) {
 }
 
 const quest = new QuestChain();
+// Career save: coins, XP/level, stars, scooter level. Guarded so headless / private
+// mode / disabled storage can never break the game; shot presets ignore the save.
+const SAVE_KEY = 'emberfall-vale-v2';
+const paramsEarly = new URLSearchParams(location.search);
+function saveGame() {
+  if (paramsEarly.get('shot')) return;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(quest.serialize(goldStars.filter((s) => s.taken).map((s) => s.id)))); }
+  catch { /* storage unavailable — play on without saving */ }
+}
+if (!paramsEarly.get('shot')) {
+  try {
+    const save = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (save) { quest.restore(save); restoreStars(save.collectedIds); }
+  } catch { /* corrupt save — start fresh */ }
+}
 const player = { x: 4, z: 96, y: 0, vy: 0, heading: 0, speed: 0, grounded: true }; // heading = compass bearing
 const vehicle = { x: 8.5, z: 94, heading: 0.4, speed: 0 };
 let riding = false;
@@ -84,8 +102,10 @@ function placeActors() {
 function applyShotPreset(name) {
   // Deterministic camera/state presets so screenshots are real renders of the game at its best.
   const presets = {
-    cover:  { x: 36, z: 122, heading: -0.42, riding: false, vx: 41, vz: 119, vHeading: -0.2, camYaw: Math.PI - 0.42, pitch: 0.3, dist: 32, time: 16.4, stage: 'deliver', stop: 0 },
-    drive:  { x: 146, z: 26, heading: -0.5, riding: true, camYaw: Math.PI - 0.5, pitch: 0.3, dist: 15, time: 10.6, stage: 'deliver', stop: 2 },
+    // Cover: courier + scooter on the festival main street — clock tower, fountain,
+    // market stalls, bunting, villagers, an oncoming town car and a trail of stars.
+    cover:  { x: 1.5, z: 82, heading: -0.1, riding: false, vx: 4.6, vz: 80.5, vHeading: -0.35, camYaw: Math.PI - 0.1, pitch: 0.25, dist: 24, time: 16.2, stage: 'deliver', stop: 0 },
+    drive:  { x: 146, z: 26, heading: -0.5, riding: true, camYaw: Math.PI - 0.5, pitch: 0.3, dist: 15, time: 10.6, stage: 'trial', stop: 4 },
     map:    { x: 2, z: 70, heading: 0, riding: false, vx: 6, vz: 72, vHeading: 0.3, camYaw: Math.PI, pitch: 0.42, dist: 20, time: 12.1, stage: 'deliver', stop: 4, map: true },
     sunset: { x: -126, z: -56, heading: -0.72, riding: true, camYaw: Math.PI - 0.72, pitch: 0.15, dist: 23, time: 18.3, stage: 'deliver', stop: 1 },
   };
@@ -96,7 +116,10 @@ function applyShotPreset(name) {
   vehicle.x = p.vx ?? p.x; vehicle.z = p.vz ?? p.z; vehicle.heading = p.vHeading ?? p.heading;
   vehicle.speed = p.riding ? 17 : 0;
   camYaw = p.camYaw; camPitch = p.pitch; camDist = p.dist; timeOfDay = p.time;
-  quest.stage = p.stage; quest.stopIndex = p.stop; quest.coins = 260; quest.delivered = 3; quest.timeLeft = 74;
+  quest.stage = p.stage; quest.stopIndex = p.stop; quest.coins = 340; quest.delivered = 6;
+  quest.trialsWon = 2; quest.timeLeft = 74; quest.xp = 265; quest.stars = 18; quest.scooterLevel = 2;
+  restoreStars([...Array(16).keys(), 22, 23]); // 18 collected, street stars still shining
+  hideTutorial();
   if (p.map) hud.bigmap.classList.add('open');
   placeActors();
   return true;
@@ -106,7 +129,17 @@ if (params.get('t')) timeOfDay = parseFloat(params.get('t')) || timeOfDay;
 
 function onAction(code) {
   startAudio();
+  hideTutorial();
   if (code === 'KeyM') toggleBigMap();
+  if (code === 'KeyU') {
+    const event = quest.tryUpgrade();
+    showToast(event.text);
+    if (event.kind === 'upgrade') {
+      chimeLevel();
+      spawnBurst(scene, vehicle.x, heightAt(vehicle.x, vehicle.z) + 2.4, vehicle.z, 0x2fbf9b);
+      saveGame();
+    }
+  }
   if (code === 'KeyT') { timeOfDay = (timeOfDay + 3) % 24; showToast(`🕐 Time set to ${Math.floor(timeOfDay)}:00`); }
   if (code === 'KeyE') {
     if (riding) {
@@ -165,11 +198,13 @@ function updateSky() {
 
 function stepPlayer(dt) {
   const input = moveInput();
+  if (Math.abs(input.forward) + Math.abs(input.strafe) > 0.05) hideTutorial();
   if (riding) {
-    const accel = input.forward > 0 ? 15 : input.forward < 0 ? -11 : 0;
+    const topSpeed = 27 + quest.scooterLevel * 4.5; // scooter upgrades raise the cap
+    const accel = input.forward > 0 ? 15 + quest.scooterLevel * 2.5 : input.forward < 0 ? -11 : 0;
     vehicle.speed += accel * dt;
     vehicle.speed -= vehicle.speed * (input.brake ? 2.6 : 0.35) * dt;
-    vehicle.speed = clamp(vehicle.speed, -9, 27);
+    vehicle.speed = clamp(vehicle.speed, -9, topSpeed);
     vehicle.heading += input.strafe * dt * clamp(Math.abs(vehicle.speed) / 9, 0, 1.5) * Math.sign(vehicle.speed || 1);
     const nx = vehicle.x + Math.sin(vehicle.heading) * vehicle.speed * dt;
     const nz = vehicle.z - Math.cos(vehicle.heading) * vehicle.speed * dt;
@@ -230,22 +265,27 @@ addEventListener('resize', resize);
 resize();
 placeActors();
 stepCamera(1);
-if (!shotMode) setTimeout(() => showToast('✉ Welcome to Emberfall Vale — pick up a parcel at the depot!'), 500);
+hud.tutorial?.addEventListener('pointerdown', hideTutorial);
+if (!shotMode && quest.xp > 0)
+  setTimeout(() => showToast(`✉ Welcome back, ${quest.master ? 'Master Courier' : `Lv${quest.level} courier`}! Progress restored.`), 600);
 
 let lastFrameMs = performance.now();
-let elapsed = shotMode ? 14 : 0;
+let elapsed = shotMode ? 16.2 : 0; // shot presets frame one deterministic lively moment
 let shotFrames = 0;
 function frame() {
   if (shotMode && ++shotFrames > 110) return; // freeze a settled frame for screenshots
   requestAnimationFrame(frame);
   const nowMs = performance.now();
-  const dt = Math.min((nowMs - lastFrameMs) / 1000, 0.05); lastFrameMs = nowMs;
-  elapsed += dt;
-  if (!shotMode) timeOfDay = (timeOfDay + dt / 240) % 24; // a full day in ~16 minutes
-  stepPlayer(dt);
+  const dt = shotMode ? 1 / 60 : Math.min((nowMs - lastFrameMs) / 1000, 0.05); lastFrameMs = nowMs;
+  if (!shotMode) {
+    elapsed += dt;
+    timeOfDay = (timeOfDay + dt / 240) % 24; // a full day in ~16 minutes
+    stepPlayer(dt);
+  }
   placeActors();
   animateCourier(courier, Math.abs(player.speed), elapsed, riding);
   updateWorld(elapsed, dt);
+  updateLife(elapsed, dt);
   beacon.update(elapsed);
   const t = quest.target;
   routeDots.forEach((d, i) => {
@@ -254,15 +294,29 @@ function frame() {
     d.position.set(x, heightAt(x, z) + 1.1 + Math.sin(elapsed * 3 + i * 0.7) * 0.3, z);
     d.visible = f * Math.hypot(t.x - player.x, t.z - player.z) < 150;
   });
+  if (!shotMode) { // golden stars: +10 coins, +4 XP, confetti
+    for (const s of collectStarsNear(player.x, player.z)) {
+      const note = quest.addStar();
+      spawnBurst(scene, s.x, heightAt(s.x, s.z) + 2.2, s.z);
+      chimeStar();
+      if (note === 'master') { showBanner(); chimeLevel(); }
+      else showToast(`⭐ Golden star ${quest.stars}/${TOTAL_STARS} — +10 coins${note}`);
+      saveGame();
+    }
+  }
   const event = shotMode ? null : quest.update(dt, player.x, player.z);
   if (event) {
     showToast(event.text);
     if (event.kind === 'pickup') chimePickup(); else chimeDelivered();
+    if (event.kind === 'delivered')
+      spawnBurst(scene, player.x, heightAt(player.x, player.z) + 3, player.z, 0xff8fab);
+    if (event.master) { showBanner(); chimeLevel(); }
+    saveGame();
     placeActors();
   }
   stepCamera(dt);
   updateSky();
-  updateHud(player, quest, timeOfDay, riding);
+  updateHud(player, quest, timeOfDay, riding, goldStars);
   renderer.render(scene, camera);
 }
 frame();
