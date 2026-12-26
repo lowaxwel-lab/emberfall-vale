@@ -102,8 +102,8 @@ export function updateHud(player, quest, timeOfDay, riding, starSpots = []) {
   hud.xpfill.style.width = `${quest.xpInLevel}%`;
   const cost = quest.upgradeCost;
   hud.levelLine.textContent = quest.master
-    ? `🏆 Master Courier Lv${quest.level} · scooter Lv${quest.scooterLevel}${cost ? ` · U upgrade (${cost}🪙)` : ' (max)'}`
-    : `Courier Lv${quest.level} (${quest.xpInLevel}/100 XP to Lv${quest.level + 1}) · scooter Lv${quest.scooterLevel}${cost ? ` · U upgrade (${cost}🪙)` : ' (max)'}`;
+    ? `🏆 Master Courier Lv${quest.level} · 🛵 Lv${quest.scooterLevel}${cost ? ` · U: ${cost}🪙` : ' max'}`
+    : `Courier Lv${quest.level} · ${quest.xpInLevel}/100 XP · 🛵 Lv${quest.scooterLevel}${cost ? ` · U: ${cost}🪙` : ' max'}`;
   drawMap(hud.minimap, 196, player, quest, 440, starSpots);
   drawCompass(player, quest);
   if (hud.bigmap.classList.contains('open')) drawMap(hud.bigmapCtx, 640, player, quest, 520, starSpots);

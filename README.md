@@ -12,10 +12,11 @@ by scooter, following the ring road, minimap, compass and dotted route markers.
 Faster deliveries earn bigger coin bonuses. A full day cycle turns dawn into
 noon, golden hour, dusk and a starry night (lighthouse beam included).
 
-The vale is alive: 22 villagers stroll the town sidewalks, market square, ring
+The vale is alive: 34 villagers stroll the town sidewalks, market square, ring
 road and landmarks; cars and parcel trucks loop the ring road and shuttle the
-festival main street under strings of bunting, past market stalls, street lamps
-and a fountain, while petals drift through the air. Parcel jobs alternate with
+festival main street under a rainbow gateway arch, string lights and bunting,
+past market stalls, a carousel, a turning ferris wheel and a fountain, while
+petals drift through the air. A floating quest arrow always points to the goal. Parcel jobs alternate with
 landmark **time trials**, 42 collectible **golden stars** hide along the roads
 and meadows (+10 coins each), coins buy **scooter upgrades** (U, up to Lv3),
 and XP raises your courier level — reach **Level 5** to become **Master

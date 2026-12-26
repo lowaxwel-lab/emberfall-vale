@@ -3,6 +3,7 @@
 import * as THREE from '../vendor/three.min.js';
 import { clamp, lerp } from './config.js';
 import { buildWorld, updateWorld, heightAt } from './world.js';
+import { buildFestival, updateFestival } from './festival.js';
 import { buildLife, updateLife, stars as goldStars, collectStarsNear, restoreStars, spawnBurst } from './life.js';
 import { buildCourier, animateCourier, buildScooter, buildQuestBeacon } from './character.js';
 import { QuestChain, TOTAL_STARS } from './quests.js';
@@ -55,6 +56,7 @@ const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffff
 scene.add(stars);
 
 buildWorld(scene);
+buildFestival(scene); // ferris wheel, rainbow arch, carousel, string lights
 buildLife(scene); // villagers, traffic, bunting, stalls, petals, collectible stars
 const courier = buildCourier(); scene.add(courier.group);
 const scooter = buildScooter(); scene.add(scooter.group);
@@ -67,6 +69,15 @@ for (let i = 0; i < 26; i++) {
   scene.add(d); routeDots.push(d);
 }
 
+// Floating quest arrow above the courier, always pointing at the target.
+const questArrow = new THREE.Group();
+const arrowHead = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.6, 4),
+  new THREE.MeshStandardMaterial({ color: 0xff5470, emissive: 0xff5470, emissiveIntensity: 0.55, flatShading: true }));
+arrowHead.rotation.x = -Math.PI / 2; arrowHead.position.z = 1.15;
+const arrowShaft = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.32, 1.3),
+  arrowHead.material);
+questArrow.add(arrowHead, arrowShaft);
+scene.add(questArrow);
 const quest = new QuestChain();
 // Career save: coins, XP/level, stars, scooter level. Guarded so headless / private
 // mode / disabled storage can never break the game; shot presets ignore the save.
@@ -83,11 +94,11 @@ if (!paramsEarly.get('shot')) {
     if (save) { quest.restore(save); restoreStars(save.collectedIds); }
   } catch { /* corrupt save — start fresh */ }
 }
-const player = { x: 4, z: 96, y: 0, vy: 0, heading: 0, speed: 0, grounded: true }; // heading = compass bearing
-const vehicle = { x: 8.5, z: 94, heading: 0.4, speed: 0 };
+const player = { x: 2, z: 98, y: 0, vy: 0, heading: 0, speed: 0, grounded: true }; // heading = compass bearing
+const vehicle = { x: 5.5, z: 96, heading: 0.4, speed: 0 };
 let riding = false;
 let camYaw = Math.PI, camPitch = 0.34, camDist = 17; // camYaw: bearing camera sits toward
-let timeOfDay = 10.2;
+let timeOfDay = 16.35; // golden hour: warm light from the first second
 const params = new URLSearchParams(location.search);
 
 function placeActors() {
@@ -104,10 +115,10 @@ function applyShotPreset(name) {
   const presets = {
     // Cover: courier + scooter on the festival main street — clock tower, fountain,
     // market stalls, bunting, villagers, an oncoming town car and a trail of stars.
-    cover:  { x: 1.5, z: 82, heading: -0.1, riding: false, vx: 4.6, vz: 80.5, vHeading: -0.35, camYaw: Math.PI - 0.1, pitch: 0.25, dist: 24, time: 16.2, stage: 'deliver', stop: 0 },
-    drive:  { x: 146, z: 26, heading: -0.5, riding: true, camYaw: Math.PI - 0.5, pitch: 0.3, dist: 15, time: 10.6, stage: 'trial', stop: 4 },
+    cover:  { x: -1.6, z: 93, heading: -0.04, riding: true, camYaw: Math.PI - 0.04, pitch: 0.21, dist: 20, time: 16.35, stage: 'deliver', stop: 0 },
+    drive:  { x: 146, z: 26, heading: -0.5, riding: true, camYaw: Math.PI - 0.5, pitch: 0.24, dist: 12.5, time: 15.8, stage: 'trial', stop: 4 },
     map:    { x: 2, z: 70, heading: 0, riding: false, vx: 6, vz: 72, vHeading: 0.3, camYaw: Math.PI, pitch: 0.42, dist: 20, time: 12.1, stage: 'deliver', stop: 4, map: true },
-    sunset: { x: -126, z: -56, heading: -0.72, riding: true, camYaw: Math.PI - 0.72, pitch: 0.15, dist: 23, time: 18.3, stage: 'deliver', stop: 1 },
+    sunset: { x: -126, z: -56, heading: -0.72, riding: true, camYaw: Math.PI - 0.72, pitch: 0.15, dist: 23, time: 18.25, stage: 'deliver', stop: 1 },
   };
   const p = presets[name];
   if (!p) return false;
@@ -286,8 +297,11 @@ function frame() {
   animateCourier(courier, Math.abs(player.speed), elapsed, riding);
   updateWorld(elapsed, dt);
   updateLife(elapsed, dt);
+  updateFestival(elapsed);
   beacon.update(elapsed);
   const t = quest.target;
+  questArrow.position.set(player.x, heightAt(player.x, player.z) + (riding ? 5.6 : 4.9) + Math.sin(elapsed * 3.4) * 0.22, player.z);
+  questArrow.rotation.y = Math.PI - Math.atan2(t.x - player.x, -(t.z - player.z));
   routeDots.forEach((d, i) => {
     const f = (i + 1) / (routeDots.length + 1);
     const x = lerp(player.x, t.x, f), z = lerp(player.z, t.z, f);

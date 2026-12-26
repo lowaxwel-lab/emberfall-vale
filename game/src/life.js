@@ -49,14 +49,14 @@ function buildVillager(i) {
 // sidewalk, 'circle' strolling a landmark. pos(t) -> {x, z, heading}
 function villagerRoute(i) {
   const phase = rand() * Math.PI * 2, speed = 0.14 + rand() * 0.1;
-  if (i < 9) { // town street, both sidewalks
+  if (i < 13) { // town street, both sidewalks
     const side = i % 2 ? 4.6 : -4.6, amp = 24 + (i % 3) * 2;
     return (t) => {
       const s = Math.sin(t * speed + phase), dir = Math.cos(t * speed + phase) >= 0 ? 1 : -1;
       return { x: side + Math.sin(t * 0.7 + phase) * 0.5, z: 69 + s * amp, heading: dir > 0 ? Math.PI : 0 };
     };
   }
-  if (i < 14) { // around the market square / fountain
+  if (i < 20) { // around the market square / fountain
     const r = 10 + (i % 3) * 3.2, dir = i % 2 ? 1 : -1;
     return (t) => {
       const a = phase + t * speed * 0.55 * dir;
@@ -64,7 +64,7 @@ function villagerRoute(i) {
       return { x, z, heading: Math.atan2(-Math.sin(a) * dir, -Math.cos(a) * 0.82 * dir) };
     };
   }
-  if (i < 18) { // ring-road sidewalk
+  if (i < 26) { // ring-road sidewalk
     const dir = i % 2 ? 1 : -1;
     return (t) => {
       const a = phase + t * 0.021 * dir;
@@ -233,11 +233,11 @@ function buildFountain(scene, jets) {
 // ---------- drifting petals / fireflies + confetti bursts ----------
 let petalGeo, petalBase;
 function buildPetals(scene) {
-  const N = 380, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+  const N = 560, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
   petalBase = [];
   const palette = [0xffb7d5, 0xffe9a8, 0xffffff, 0xc9b8ff, 0xffd93d].map((c) => new THREE.Color(c));
   for (let i = 0; i < N; i++) {
-    const town = i < 240;
+    const town = i < 380;
     const x = town ? (rand() - 0.5) * 90 : (rand() - 0.5) * 380;
     const z = town ? 30 + rand() * 85 : (rand() - 0.5) * 340;
     petalBase.push({ x, y: heightAt(x, z) + 1 + rand() * 7, z, p: rand() * 6.28, s: 0.5 + rand() });
@@ -270,14 +270,14 @@ export function spawnBurst(scene, x, y, z, color = 0xffd93d) {
 // ---------- assembly + per-frame update ----------
 const villagers = [], cars = [], flags = [], jets = [];
 export function buildLife(scene) {
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < 34; i++) {
     const v = buildVillager(i);
     scene.add(v.group);
     villagers.push({ ...v, route: villagerRoute(i), phase: i * 1.37 });
   }
   // Ring traffic: alternating directions/lanes. Phases tuned so cars are in frame for
   // the drive + sunset shot presets; town cars shuttle the main street past the cover.
-  const ringPhases = [-0.9, 0.9, 2.2, 4.2, 5.1, 0.2];
+  const ringPhases = [-0.9, 0.9, 2.2, 4.2, 5.1, 0.2, 1.6, 3.1, 5.8, -0.2];
   ringPhases.forEach((phase, i) => {
     const car = buildCar(i); scene.add(car.group);
     cars.push({ ...car, kind: 'ring', phase, dir: i % 2 ? -1 : 1, speed: 0.04 + (i % 3) * 0.006 });
@@ -285,7 +285,7 @@ export function buildLife(scene) {
   // Town cars loop the main street: lane flips smoothly at each end (a wide U-turn),
   // so they always drive on the correct side. Phase -1.86 puts one rolling toward
   // the cover camera, past the stalls and bunting.
-  [-1.86, 2.6].forEach((phase, i) => {
+  [-1.86, 2.6, 0.4].forEach((phase, i) => {
     const car = buildCar(i + 6); scene.add(car.group);
     cars.push({ ...car, kind: 'town', phase });
   });

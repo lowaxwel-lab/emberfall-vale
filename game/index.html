@@ -13,7 +13,7 @@
   #title { top:14px; left:16px; padding:8px 16px 9px; }
   #title h1 { margin:0; font-size:24px; letter-spacing:.5px; color:#ffd93d; text-shadow:0 2px 0 rgba(0,0,0,.35); }
   #title p { margin:1px 0 0; font-size:12.5px; opacity:.92; }
-  #quest { top:14px; right:16px; width:312px; }
+  #quest { top:14px; right:16px; width:338px; }
   #quest-title { font-size:17px; font-weight:700; color:#ffe9a8; }
   #quest-meta { font-size:13.5px; margin-top:3px; opacity:.95; }
   #stats { margin-top:7px; display:flex; gap:13px; font-size:14px; font-weight:600; flex-wrap:wrap; }
@@ -43,7 +43,7 @@
   #tutorial h2 { margin:0 0 5px; font-size:19px; color:#ffd93d; }
   #tutorial p { margin:0; font-size:14px; line-height:1.55; }
   #tutorial b { color:#ffd93d; }
-  #tutorial.gone { opacity:0; pointer-events:none; }
+  #tutorial.gone { opacity:0; visibility:hidden; pointer-events:none; }
   #bigmap { position:fixed; inset:0; display:none; align-items:center; justify-content:center;
             background:rgba(10,16,30,.55); z-index:8; }
   #bigmap.open { display:flex; }
@@ -77,7 +77,7 @@
 <body>
 <canvas id="game" aria-label="Emberfall Vale open world game: deliver parcels, race time trials and collect golden stars across the vale on foot or by scooter"></canvas>
 <div id="vignette"></div>
-<div class="card" id="title"><h1>🏝️ Emberfall Vale</h1><p>Parcel courier of the open vale — every landmark is waiting</p></div>
+<div class="card" id="title"><h1>🏝️ Emberfall Vale</h1><p>Deliver parcels · race trials · collect 42 stars</p></div>
 <canvas id="compass" width="420" height="34"></canvas>
 <div class="card" id="quest">
   <div id="quest-title">✉ Pick up the next parcel</div>
